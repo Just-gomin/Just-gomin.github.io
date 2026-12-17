@@ -1,4 +1,4 @@
-# lore-hash: ed426df0f4ea9b00425ae0c8c0a6da3b1bdac8f4a9adb0a8c98bf6dc222584e7
+# lore-hash: 36c0ea4a8a5cbf37a98c72bebf7a7c3a608979e5cfe77775a91b49d2632306c0
 # lore install이 설치한 워크플로입니다. 고치면 lore install이 덮어쓰지 않고 lore uninstall이 지우지 않습니다.
 name: "lore"
 
@@ -20,7 +20,7 @@ jobs:
     if: github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     env:
-      LORE_VERSION: "0.7.1"
+      LORE_VERSION: "0.7.2"
       LORE_REPO: "Just-gomin/lore"
     steps:
       # 비교 기준(merge-base)을 찾으려면 전체 이력이 필요합니다.
