@@ -2,7 +2,7 @@
 name: lore-source
 description: 사람이 알려 준 대화, 문서, 회의 자료 같은 원본을 정제해 lore 소스 노트로 등록한다. 설계 단계에서 "이 요청과 관련된 대화나 자료가 있나요?"에 자료가 있다는 답을 받았을 때 쓴다.
 metadata:
-  lore-hash: cc2cebbfd3ca679fe5b60c18bdd7dbe4d0cf23cfb1bb8875b9d932c8e0e048a9
+  lore-hash: 97582db0266d76bc039196ce1a79c30dfabfdac8140d419c7a5ed445450f9bc4
 ---
 
 # lore 소스 노트 정제
@@ -121,13 +121,34 @@ lore add source --from source.json --attach board.md
 lore가 파일을 `<origins.dir>/<소스 노트 ID>.<확장자>`로 복사하고, 소스 노트의 `origin`에 그 경로를, `origin_version`에 그 텍스트의 sha256을 적습니다. 출력의 `attached`가 복사한 경로입니다. 거부되면 `error.problems[0].code`를 봅니다.
 
 - `origins_dir_missing`, `attach_not_allowed`: 설정이 레포 보관을 허락하지 않습니다. `--attach` 없이 원본 링크를 `origin`으로 넘깁니다. 설정을 바꿀지는 사람이 정합니다.
-- `attach_unsupported`, `attach_not_text`: `.md`, `.txt`인 UTF-8 텍스트만 받습니다. 다른 형식은 추출기로 텍스트를 만들어 붙입니다.
+- `attach_unsupported`: `.md`, `.txt`만 받습니다. 다른 형식은 추출기로 텍스트를 만들어 붙입니다.
+- `attach_not_text`: UTF-8 텍스트가 아닙니다. 다른 인코딩이면 UTF-8로 바꾼 파일을 붙입니다. 예를 들어 CP949(EUC-KR)면 `iconv -f cp949 -t utf-8 board.txt > board.utf8.txt`입니다.
 - `attach_too_large`: 설정의 `origins.max_bytes`(기본 1MB)를 넘었습니다. 사람에게 알리고 어떻게 할지 묻습니다.
 - `unexpected_field`: `--attach`와 함께 `origin`, `origin_version`을 넣었거나, `--attach` 없이 `origin_file`, `origin_file_version`을 넣었습니다.
 
 레포에 둔 원문을 고치면 `lore check`의 소스 노트 신선도가 실패합니다. 고친 파일을 `--attach`로 다시 넘겨 소스 노트를 갱신합니다.
 
-## 6. 연결
+링크를 `origin`으로 등록해 둔 소스 노트에 원문을 붙일 때는, 입력의 `origin_file`에 그 노트의 `origin`(옛 링크)을 넣고 `--attach`로 넘깁니다. 새 노트를 만들지 않고 그 노트를 갱신하며, ID는 그대로이고 `origin`은 레포 안 원문이, 옛 링크는 `origin_file`이 됩니다. `origin_file` 없이 넘겨 `id_exists`가 나오면 오류의 `hint`가 넣을 링크를 알려 줍니다.
+
+## 6. 등급이 바뀌었을 때
+
+채널의 등급이나 `originals` 설정을 바꿔도 이미 만든 소스 노트의 본문과 레포의 원문은 그대로 남습니다. `lore check`의 소스 노트 등급 검사가 그런 노트를 실패로 알립니다.
+
+- `sensitivity_changed`: 채널이 `normal`이 아니게 됐는데 노트에 본문이 남아 있습니다.
+- `original_not_allowed`: 채널이 원문을 레포에 두지 않게 됐는데 원문이 레포에 있습니다.
+
+정리는 `lore add source`로 합니다. 소스 노트와 원문 파일을 손으로 고치거나 지우지 않습니다.
+
+1. 채널이 `sensitive`가 됐으면 소스 노트의 본문과 레포의 원문을 읽지 않습니다. 머리말만 봅니다.
+2. 넘길 링크를 정합니다. 노트에 `origin_file`이 있으면 그 링크입니다. 없으면 레포의 원문 파일을 내용을 읽지 않고 설정의 `origins.fallback` 폴더에 올린 뒤 그 링크를 씁니다. `origins.fallback`이 없거나 올릴 도구가 없으면 사람에게 원본을 둘 곳의 링크를 묻습니다.
+3. 그 링크를 `origin`으로, 노트의 `title`, `kind`, `channel`을 그대로 넣어 `--attach` 없이 `lore add source`를 실행합니다. `slug`와 `occurred_at`도 노트의 원래 값을 그대로 넣습니다. 노트 ID가 `SRC-20261110-retry-board`면 `occurred_at`은 `2026-11-10`, `slug`는 `retry-board`입니다. `origin_file`이 없는 노트는 lore가 이 ID로 찾으므로, 하나라도 다르면 `id_exists`로 막히거나 다른 노트가 새로 생깁니다. `sensitive` 채널이면 `body`는 넣지 않습니다. `origin_version`은 `origin_file_version`이 있으면 그 값을, 없으면 올린 파일의 sha256이나 수정 시각을 넣습니다.
+4. 출력의 `removed`가 lore가 지운 원문의 경로입니다. `sensitivity`가 `sensitive`면 본문도 지워졌습니다. `lore build`를 다시 실행하고, 바뀐 소스 노트와 지워진 원문을 함께 커밋합니다.
+
+- 채널이 `excluded`가 됐으면 `lore add source`가 받지 않습니다. 소스 노트와 원문을 지울지는 사람이 정합니다.
+- 이미 푸시한 원문과 본문은 git 이력에 남습니다. 이력까지 지울지는 사람이 정합니다. 스킬은 이력을 고치지 않고, 남는다는 것만 알립니다.
+- `channel`이 없는 예전 노트는 이 검사가 확인하지 못합니다. 같은 `origin`으로 `lore add source`를 다시 실행하면 `channel`이 채워집니다.
+
+## 7. 연결
 
 - 이 자료를 근거로 내린 결정의 `--sources`에 출력의 `id`를 넣습니다.
 - 입력 JSON 파일은 레포에 커밋하지 않습니다. `--attach`로 넘긴 파일도 lore가 복사한 것(`attached`)만 커밋합니다.
