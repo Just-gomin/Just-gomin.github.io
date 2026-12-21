@@ -17,6 +17,7 @@
 | `features/resume/`      | 이력서. 아직 자리만 있습니다                                            |
 | `features/common/`      | 여러 기능이 함께 쓰는 상수와 내비게이션                                 |
 | `content/notes/<slug>/` | 노트 한 편. `index.mdx`와 `meta.json`                                   |
+| `templates/<이름>/`     | 글 틀. 폴더째 `content/notes/<slug>/`로 복사해 채웁니다                 |
 | `mdx-components.tsx`    | MDX 요소별 렌더링과 코드 하이라이트                                     |
 | `public/`               | 정적 파일                                                               |
 | `docs/INDEX.md`         | 모든 기록의 한 줄 목록                                                  |
