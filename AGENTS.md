@@ -73,6 +73,12 @@ lore add source --from <JSON 파일>
 
 입력 JSON에는 `title`, `slug`(영문), `kind`, `channel`, `origin`, `origin_version`, `occurred_at`, `body`를 넣습니다. `channel`은 `lore.config.yaml`의 채널 `id`와 같아야 합니다. 민감 채널은 `body`를 빼고 넘깁니다.
 
+설정에 `origins.dir`이 있고 채널이 `normal`이면서 `originals: repo`이면, 원본을 텍스트로 바꾼 원문(`.md`, `.txt`)을 레포에 함께 둡니다. 이때는 `origin`, `origin_version`을 빼고(lore가 레포 안 경로와 sha256으로 정합니다), 외부에 둔 원래 파일이 있으면 `origin_file`, `origin_file_version`을 넣습니다. 사진, 엑셀, 녹음, 영상, PDF 같은 원래 파일은 레포에 넣지 않습니다.
+
+```sh
+lore add source --from <JSON 파일> --attach <텍스트 파일>
+```
+
 정제 기준과 입력 예시는 `lore-source` 스킬(`.claude/skills/lore-source/SKILL.md`)에 있습니다.
 
 ### 3. 설계 승인
@@ -117,7 +123,7 @@ lore check --base origin/main
 lore check --base origin/main --pr-body <PR 설명 파일>   # no-impact 줄까지 반영
 ```
 
-- **실패**: 경로 유효성, 참조 유효성, 머리말 형식, 인덱스 일치, 안내문 일치, 소스 노트 신선도(원본의 최신 판 목록을 `--origins`로 줄 때만). 레포가 lore 검사를 필수 상태 검사로 등록했으면 병합할 수 없습니다. 출력의 `fix`대로 고칩니다.
+- **실패**: 경로 유효성, 참조 유효성, 머리말 형식, 인덱스 일치, 안내문 일치, 소스 노트 신선도(레포 안 원문은 늘 해시를 비교하고, 그 밖의 원본은 최신 판 목록을 `--origins`로 줄 때만). 레포가 lore 검사를 필수 상태 검사로 등록했으면 병합할 수 없습니다. 출력의 `fix`대로 고칩니다.
 - **경고는 병합을 막지 않습니다**: 스펙 동반 갱신, 매핑 누락. 경고마다 처리를 기록해 나중에 차단할지 정합니다.
   - 스펙 동반 갱신: 바뀐 코드가 속한 스펙의 본문이 같은 PR에서 바뀌지 않았습니다. 머리말(`paths`, `tests`)만 고쳐서는 풀리지 않습니다. 스펙 본문을 고치거나, 동작이 그대로라 고칠 문장이 없으면 PR 설명에 `lore: no-impact <스펙 ID> <사유>` 한 줄을 적습니다.
   - 매핑 누락: 새 파일이 어떤 스펙의 `paths`, `tests`에도 맞지 않습니다. 맡을 스펙에 더하고, 코드가 아니면 `lore.config.yaml`의 `check.ignore`에 더합니다.

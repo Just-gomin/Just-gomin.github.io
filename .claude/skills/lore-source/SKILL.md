@@ -2,12 +2,12 @@
 name: lore-source
 description: 사람이 알려 준 대화, 문서, 회의 자료 같은 원본을 정제해 lore 소스 노트로 등록한다. 설계 단계에서 "이 요청과 관련된 대화나 자료가 있나요?"에 자료가 있다는 답을 받았을 때 쓴다.
 metadata:
-  lore-hash: 6ba6cd14029f434db98bbd2600364af5306de5d3013d59c98c1b056184cbcc77
+  lore-hash: cc2cebbfd3ca679fe5b60c18bdd7dbe4d0cf23cfb1bb8875b9d932c8e0e048a9
 ---
 
 # lore 소스 노트 정제
 
-원본은 레포에 복사하지 않습니다. 결정에 영향을 준 내용만 뽑아 소스 노트로 남기고, 원본은 링크로 가리킵니다.
+결정에 영향을 준 내용만 뽑아 소스 노트로 남깁니다. 원본을 텍스트로 바꾼 원문은 설정이 허락하면 레포에 함께 두어, 레포만 보고도 근거를 확인할 수 있게 합니다. 사진, 엑셀, 녹음, 영상, PDF 같은 원래 파일은 레포에 넣지 않고 외부에 두어 링크로 가리킵니다.
 
 ## 1. 채널과 등급 확인
 
@@ -17,19 +17,29 @@ metadata:
 - `sensitive` 또는 설정에 없는 채널: 내용을 읽지 않습니다. 제목과 원본 링크만으로 입력을 만들고 `body`는 뺍니다. 파일이면 추출기도 부르지 않고, 원본 링크와 `origin_version`은 2절의 "원본 링크"대로 정합니다. 제목과 날짜는 파일 이름과 사람의 답으로 채웁니다.
 - `normal`: 파일이면 2절, 대화나 문서면 3절로 갑니다.
 
+원문을 레포에 둘 수 있는지도 여기서 봅니다. `lore init` 출력에 `origins.dir`이 있고 그 채널의 `originals`가 `repo`일 때만 둡니다(설정의 `origins.dir`과 채널의 `originals: repo`). 둘 중 하나라도 없거나 등급이 `normal`이 아니면 레포에 두지 않고, `lore add source --attach`도 거부됩니다.
+
 ## 2. 파일을 받았을 때
 
 사람이 내보낸 파일(사진, 엑셀, 메모)을 받으면 추출기로 원문을 얻습니다.
 
-- **원본 링크**: 파일은 레포에 넣지 않습니다. 파일의 sha256으로 이미 등록한 소스 노트가 있는지 찾아, 있으면 그 노트의 `origin`을 씁니다. 없으면 지정된 Drive 폴더에 Google 문서로 변환하지 않고 올린 뒤 그 링크를 씁니다. 이 sha256이 소스 노트의 `origin_version`이 됩니다.
+- **이미 등록했는지**: 파일의 sha256으로 소스 노트를 찾습니다. `origin_version`이나 `origin_file_version`에 같은 값이 있으면 이미 등록한 파일입니다. 그 노트를 쓰고, 외부에 다시 올리지 않습니다.
 
   ```sh
   h=$(shasum -a 256 < board.jpg | cut -c1-64)
   grep -rlF "$h" docs/sources/
   ```
 
+- **원래 파일을 둘 곳**: 사진, 엑셀, 녹음, 영상, PDF는 레포에 넣지 않습니다. 원래 있던 곳의 링크가 있으면 그 링크를 쓰고, 없으면 설정의 `origins.fallback`(외부 폴더)에 Google 문서로 변환하지 않고 올린 뒤 그 링크를 씁니다. `origins.fallback`이 없으면 어디에 둘지 사람에게 묻습니다. 마크다운과 텍스트 파일은 원문을 레포에 둘 때 따로 올리지 않아도 됩니다.
+- **원문을 레포에 두지 않을 때**: 위 링크가 소스 노트의 `origin`이고, 파일의 sha256이 `origin_version`입니다.
+- **원문을 레포에 둘 때**: 5절의 `--attach`로 텍스트 파일을 넘깁니다. `origin`과 `origin_version`은 lore가 정하므로 입력에 넣지 않습니다. 원래 파일을 외부에 두었으면 그 링크를 `origin_file`, 원래 파일의 sha256을 `origin_file_version`에 넣습니다.
+  - 마크다운, 텍스트 파일(`.md`, `.txt`): 그 파일을 그대로 붙입니다. `origin_file`은 뺍니다.
+  - 사진, 엑셀: 추출기가 낸 `text`를 고치지 않고 `.md` 파일로 저장해 붙입니다.
+  - 녹음, 영상, PDF: 추출기가 없습니다. 사람이 전사문이나 글로 옮긴 텍스트 파일을 주면 그것을 붙이고, 없으면 레포에 두지 않는 방식으로 등록합니다.
+  - 원문에는 정제하기 전 내용이 모두 들어갑니다. 개인정보나 레포에 두면 안 되는 기밀이 보이면 붙이지 않고 사람에게 알립니다.
+
 - **추출기 찾기**: 파일 확장자를 소문자로 바꿔 `lore.config.yaml`의 `extractors`에서 `extensions`에 든 추출기를 찾습니다. 실행 파일이 있는지는 `command -v lore-extractor-image`처럼 봅니다.
-- **추출기 실행**: 입력 JSON을 표준 입력으로 넘깁니다. `file`, `channel`, `origin`은 꼭 넣고, `kind`, `title`, `occurred_at`은 알면 넣습니다. 이미지는 `lang`(기본 `kor+eng`), 엑셀은 `max_rows`(기본 500)를 더 받고, 그 밖의 항목은 `invalid_input`입니다. 아래는 `meeting` 채널이 `normal`로 등록된 레포의 예입니다.
+- **추출기 실행**: 입력 JSON을 표준 입력으로 넘깁니다. `file`, `channel`은 꼭 넣고, `origin`은 원래 파일의 링크가 있을 때 넣습니다(레포에 둘 마크다운이나 텍스트처럼 링크가 없으면 뺍니다). `kind`, `title`, `occurred_at`은 알면 넣습니다. 이미지는 `lang`(기본 `kor+eng`), 엑셀은 `max_rows`(기본 500)를 더 받고, 그 밖의 항목은 `invalid_input`입니다. 아래는 `meeting` 채널이 `normal`로 등록된 레포의 예입니다.
 
   ```sh
   echo '{"file": "board.jpg", "channel": "meeting", "origin": "https://drive.google.com/file/d/board", "kind": "discussion"}' | lore-extractor-image
@@ -44,7 +54,7 @@ metadata:
   - 이미지의 `text`는 글자 인식 결과라 틀린 글자가 있을 수 있습니다. 그림을 직접 볼 수 있으면 인식한 글과 함께 보고 정제합니다. 도표와 화살표의 뜻도 그림에서 읽습니다.
 - **추출기가 없을 때**: 설정에 `extractors`가 없거나(이전 판으로 설치한 레포), 등록된 추출기가 없는 형식(HEIC 사진 등)이거나, 실행 파일이 없으면 지금처럼 파일을 직접 읽습니다. 실행 파일은 lore 릴리스의 `lore-extractor-<이름>-<타깃>.tar.gz`에 있다고 알립니다.
 
-입력 JSON을 만들 때는 후보에서 `text`를 빼고, 3절대로 정제한 `body`와 `slug`를 더합니다.
+입력 JSON을 만들 때는 후보에서 `text`를 빼고, 3절대로 정제한 `body`와 `slug`를 더합니다. 원문을 레포에 둘 때는 후보의 `origin`을 `origin_file`로, `origin_version`을 `origin_file_version`으로 이름을 바꿉니다. 후보에 `origin`이 없으면 둘 다 뺍니다.
 
 ## 3. 정제
 
@@ -52,7 +62,7 @@ metadata:
 
 - **담는 것**: 무엇을 요구했는지, 무엇에 합의했는지, 언제였는지, 누구의 역할에서 나온 말인지
 - **빼는 것**: 결정과 무관한 내용, 개인정보, 레포에 두면 안 되는 기밀. 사람 이름 대신 역할을 씁니다.
-- **독립성**: 원본 링크가 끊기거나 권한이 없어도 결정의 근거를 이해할 수 있을 만큼 적습니다.
+- **독립성**: 원본 링크가 끊기거나 권한이 없어도 결정의 근거를 이해할 수 있을 만큼 적습니다. 원문을 레포에 두어도 소스 노트 본문은 정제해서 적습니다.
 
 ## 4. 입력 JSON
 
@@ -70,9 +80,27 @@ metadata:
 ```
 
 - `kind`: `discussion`(대화, 회의), `client-doc`(고객 문서), `evidence`(작업 착수 증거), `reference`(참고자료)
-- `origin`: 원본의 링크입니다. 링크가 없는 파일은 지정된 Drive 폴더에 올린 뒤 그 링크를 씁니다.
+- `origin`: 원본의 링크입니다. 링크가 없는 파일은 `origins.fallback` 폴더에 올린 뒤 그 링크를 씁니다.
 - `origin_version`: 원본의 해시나 수정 시각입니다. 원본이 바뀌었는지 판단할 때 씁니다.
 - `occurred_at`: 논의나 문서가 만들어진 날입니다.
+
+원문을 레포에 둘 때(`--attach`)는 `origin`과 `origin_version`을 빼고, 외부에 둔 원래 파일이 있으면 `origin_file`과 `origin_file_version`을 넣습니다. 아래는 `meeting` 채널이 `normal`이고 `originals: repo`인 레포의 예입니다.
+
+```json
+{
+  "title": "재시도 방식 화이트보드",
+  "slug": "retry-board",
+  "kind": "discussion",
+  "channel": "meeting",
+  "origin_file": "https://drive.google.com/file/d/board",
+  "origin_file_version": "6b1f0c0e4b5d7a3c9e2f8a1d0b4c6e7f9a2b3c4d5e6f708192a3b4c5d6e7f809",
+  "occurred_at": "2026-11-10",
+  "body": "- 재시도는 3회에서 5회로 늘리기로 함\n- 간격은 그대로 둠\n"
+}
+```
+
+- `origin_file`: 외부에 둔 원래 파일(사진, 엑셀 등)의 링크입니다. 원래 파일이 따로 없으면 뺍니다.
+- `origin_file_version`: 원래 파일의 sha256입니다. 같은 파일을 두 번 등록하지 않게 2절에서 찾아보는 값입니다.
 
 ## 5. 등록
 
@@ -84,8 +112,23 @@ lore add source --from source.json
 
 출력의 `change`가 `unchanged`면 같은 판의 원본이 이미 등록되어 있다는 뜻입니다. `sensitivity`가 `sensitive`면 본문은 저장되지 않았습니다.
 
+원문을 레포에 둘 때는 텍스트 파일을 `--attach`로 함께 넘깁니다.
+
+```sh
+lore add source --from source.json --attach board.md
+```
+
+lore가 파일을 `<origins.dir>/<소스 노트 ID>.<확장자>`로 복사하고, 소스 노트의 `origin`에 그 경로를, `origin_version`에 그 텍스트의 sha256을 적습니다. 출력의 `attached`가 복사한 경로입니다. 거부되면 `error.problems[0].code`를 봅니다.
+
+- `origins_dir_missing`, `attach_not_allowed`: 설정이 레포 보관을 허락하지 않습니다. `--attach` 없이 원본 링크를 `origin`으로 넘깁니다. 설정을 바꿀지는 사람이 정합니다.
+- `attach_unsupported`, `attach_not_text`: `.md`, `.txt`인 UTF-8 텍스트만 받습니다. 다른 형식은 추출기로 텍스트를 만들어 붙입니다.
+- `attach_too_large`: 설정의 `origins.max_bytes`(기본 1MB)를 넘었습니다. 사람에게 알리고 어떻게 할지 묻습니다.
+- `unexpected_field`: `--attach`와 함께 `origin`, `origin_version`을 넣었거나, `--attach` 없이 `origin_file`, `origin_file_version`을 넣었습니다.
+
+레포에 둔 원문을 고치면 `lore check`의 소스 노트 신선도가 실패합니다. 고친 파일을 `--attach`로 다시 넘겨 소스 노트를 갱신합니다.
+
 ## 6. 연결
 
 - 이 자료를 근거로 내린 결정의 `--sources`에 출력의 `id`를 넣습니다.
-- 입력 JSON 파일은 레포에 커밋하지 않습니다.
+- 입력 JSON 파일은 레포에 커밋하지 않습니다. `--attach`로 넘긴 파일도 lore가 복사한 것(`attached`)만 커밋합니다.
 - `lore build`로 `docs/INDEX.md`를 다시 만듭니다.
